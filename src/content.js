@@ -1,8 +1,12 @@
-export const FIRST_NAMES = [
-  'Aino', 'Eino', 'Helmi', 'Veikko', 'Aada', 'Onni', 'Siiri', 'Väinö', 'Elsa', 'Toivo',
-  'Aili', 'Lauri', 'Kaarina', 'Matti', 'Liisa', 'Juhani', 'Sofia', 'Antti', 'Tuulikki', 'Pekka',
-  'Marjatta', 'Heikki', 'Anneli', 'Kalle', 'Hilkka', 'Olavi', 'Saara', 'Tapio', 'Ilona', 'Risto',
-  'Venla', 'Mikko', 'Pirkko', 'Jouni', 'Eevi', 'Ossi',
+export const FEMALE_FIRST_NAMES = [
+  'Aino', 'Helmi', 'Aada', 'Siiri', 'Elsa', 'Aili', 'Kaarina', 'Liisa', 'Sofia', 'Tuulikki',
+  'Marjatta', 'Anneli', 'Hilkka', 'Saara', 'Ilona', 'Venla', 'Pirkko', 'Eevi', 'Kirsi', 'Leena',
+  'Minna', 'Sanna', 'Outi', 'Riikka', 'Maija', 'Hanna',
+];
+export const MALE_FIRST_NAMES = [
+  'Eino', 'Veikko', 'Onni', 'Väinö', 'Toivo', 'Lauri', 'Matti', 'Juhani', 'Antti', 'Pekka',
+  'Heikki', 'Kalle', 'Olavi', 'Tapio', 'Risto', 'Mikko', 'Jouni', 'Ossi', 'Jukka', 'Timo',
+  'Ville', 'Esa', 'Sakari', 'Arto', 'Petri', 'Hannu',
 ];
 export const LAST_NAMES = [
   'Virtanen', 'Korhonen', 'Mäkinen', 'Nieminen', 'Hämäläinen', 'Laine', 'Heikkinen', 'Koskinen',
@@ -10,6 +14,15 @@ export const LAST_NAMES = [
   'Kinnunen', 'Turunen', 'Salonen', 'Laitinen', 'Tuominen', 'Rantanen', 'Karjalainen', 'Jokinen',
   'Mattila', 'Savolainen', 'Lahtinen', 'Ahonen', 'Kotilainen', 'Peltonen', 'Hakala', 'Vainio',
 ];
+// Weighted outfit choices per gender: [outfit, weight].
+export const OUTFIT_WEIGHTS = {
+  female: [['gown', 3], ['national_costume', 2], ['uniform', 1]],
+  male: [['tailcoat', 3], ['dark_suit', 2], ['uniform', 1]],
+};
+export const OUTFITS_BY_GENDER = {
+  female: OUTFIT_WEIGHTS.female.map(([o]) => o),
+  male: OUTFIT_WEIGHTS.male.map(([o]) => o),
+};
 export const OUTFITS = ['tailcoat', 'dark_suit', 'uniform', 'gown', 'national_costume'];
 export const CAPTIONS = {
   perfect: [
