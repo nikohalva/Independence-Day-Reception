@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Linnan juhlat: The Handshake Line</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div class="top-bar">
+      <div class="live-bug">LIVE &#9679;</div>
+      <div class="top-right">
+        <div class="clock" id="hud-clock">18:30</div>
+        <div class="score">Score <b id="hud-score">0</b></div>
+        <button class="mute" id="hud-mute" type="button" aria-label="Mute sound">&#128266;</button>
+      </div>
+    </div>
+    <div class="meters">
+      <div class="schedule">
+        <div class="meter-label" id="hud-schedule-label">On schedule</div>
+        <div class="meter"><div class="meter-fill" id="hud-schedule-fill"></div></div>
+      </div>
+      <div class="escape" id="hud-escape" hidden>
+        <div class="meter-label">Polite exit</div>
+        <div class="meter"><div class="meter-fill escape-fill" id="hud-escape-fill"></div></div>
+      </div>
+    </div>
+    <div class="lower-third">
+      <div class="nameplate" id="hud-nameplate"></div>
+      <div class="caption" id="hud-caption"></div>
+    </div>
+    <div class="overlay" id="hud-start" hidden>
+      <div class="card">
+        <h1>Linnan juhlat</h1>
+        <h2>The Handshake Line</h2>
+        <p>Catch each guest's hand. Shake loose the talkers.</p>
+        <p class="best">Best score: <b id="hud-start-best">0</b></p>
+        <div class="primary">Tap to begin</div>
+      </div>
+    </div>
+    <div class="overlay" id="hud-break" hidden>
+      <div class="card"><p class="break-text" id="hud-break-text"></p></div>
+    </div>
+    <div class="overlay" id="hud-end" hidden>
+      <div class="card">
+        <h1>Reception over</h1>
+        <dl class="stats">
+          <dt>Score</dt><dd id="hud-end-score">0</dd>
+          <dt>Guests greeted</dt><dd id="hud-end-greeted">0</dd>
+          <dt>Best streak</dt><dd id="hud-end-streak">0</dd>
+          <dt>Rank</dt><dd id="hud-end-rank"></dd>
+          <dt>Best</dt><dd id="hud-end-best">0</dd>
+        </dl>
+        <button class="primary" id="hud-end-btn" type="button">Play again</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
