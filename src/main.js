@@ -120,8 +120,9 @@ function frame(now) {
   for (const e of events) handleEvent(e);
   const state = game.state();
   people.setQueue(state.queueLength);
-  people.update(dt, state);
-  hands.update(dt, state, input);
+  const rdt = Math.min(dt, CONFIG.maxDt);
+  people.update(rdt, state);
+  hands.update(rdt, state, input);
   hud.update(state);
   view.render();
   requestAnimationFrame(frame);

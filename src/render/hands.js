@@ -8,7 +8,7 @@ export const PLANE_DISTANCE = 0.6;
 const SKIN = 0xe8b894;
 const PLAYER_SKIN = 0xf8d2b0; // slightly lighter and warmer than guests
 const TAILCOAT = 0x1c1c26;
-const PLAYER_SCALE = 1.5;
+const PLAYER_SCALE = 1.2;
 const GUEST_SCALE = 1.3;
 
 // Half-size (metres) of toPlane's square on the plane: 0.45 * min(W,H) * (2h / H), with aspect = W/H.
@@ -27,7 +27,7 @@ export function planeToWorld(p, camera) {
 const lambert = (color, emissive = 0x000000) => new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
 
 // Hand modelled in plane units (1 = plane half-size), centred on the palm; scaled by planeHalf at update.
-function buildHand({ skin, sleeve, cuff, sleeveLength, mirror, depth, lift = 0 }) {
+function buildHand({ skin, sleeve, cuff, sleeveLength, mirror, depth, lift = 0, onTop = false }) {
   const root = new THREE.Group(); // positioned on the plane
   const arm = new THREE.Group(); // tilts toward the arm's origin
   const body = new THREE.Group(); // squash/shake animation target
@@ -36,7 +36,10 @@ function buildHand({ skin, sleeve, cuff, sleeveLength, mirror, depth, lift = 0 }
   const part = (w, h, d, color, x, y, z, parent = body, key = null) => {
     const material = lambert(color, lift ? new THREE.Color(color).multiplyScalar(lift) : 0x000000);
     if (key) mats[key] = material;
+    // onTop: always drawn over the player hand so the target never hides behind it.
+    if (onTop) material.depthTest = false;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    if (onTop) m.renderOrder = 10;
     m.position.set(x, y, z + depth);
     parent.add(m);
     return m;
@@ -55,7 +58,7 @@ export function createHands(scene, camera) {
   const player = buildHand({ skin: PLAYER_SKIN, sleeve: TAILCOAT, cuff: 0xffffff, sleeveLength: 4, mirror: -1, depth: 0.0, lift: 0.35 });
   // One guest hand for the whole game: its sleeve and cuff are recoloured per guest (it has no sleeve of its
   // own; people.js draws the arm from the guest's shoulder to the cuff).
-  const guestHand = buildHand({ skin: SKIN, sleeve: 0, cuff: 0xffffff, sleeveLength: 0, mirror: 1, depth: -0.02 });
+  const guestHand = buildHand({ skin: SKIN, sleeve: 0, cuff: 0xffffff, sleeveLength: 0, mirror: 1, depth: -0.02, onTop: true });
   guestHand.root.visible = false;
   let guestKey = null;
   camera.add(player.root);

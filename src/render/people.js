@@ -88,7 +88,7 @@ export function buildFigure(outfit, seed = 0) {
       break;
     case 'gown': {
       const c = GOWNS[s % GOWNS.length];
-      add(g, cyl(0.12, 0.42, 1.0), c, 0, 0.5, 0);
+      add(g, cyl(0.12, 0.35, 1.0), c, 0, 0.5, 0);
       add(g, box(0.34, 0.45, 0.2), c, 0, 1.22, 0);
       add(g, box(0.18, 0.04, 0.02), 0xd9b84a, 0, 1.4, 0.105);
       arms(c);
