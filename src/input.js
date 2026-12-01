@@ -10,22 +10,34 @@ export function toPlane(clientX, clientY, rect) {
   return { x: x + 0, y: y + 0 }; // "+ 0" normalises -0 to 0
 }
 
+// Pure accumulator: pointermove adds travel; pointerdown only repositions.
+export function createTracker() {
+  let x = 0, y = 0, hasPos = false, shake = 0;
+  return {
+    move(p) {
+      if (hasPos) shake += Math.hypot(p.x - x, p.y - y);
+      x = p.x; y = p.y; hasPos = true;
+    },
+    jump(p) { x = p.x; y = p.y; hasPos = true; },
+    take() { const out = { x, y, shake }; shake = 0; return out; },
+  };
+}
+
 export function createInput(element) {
   element.style.touchAction = 'none';
-  let x = 0, y = 0;
-  let pressed = false, shake = 0, taps = 0;
-  let hasPos = false;
+  const tracker = createTracker();
+  let pressed = false, taps = 0;
   let gestureCb = null;
 
-  function moveTo(e) {
-    const p = toPlane(e.clientX, e.clientY, element.getBoundingClientRect());
-    if (hasPos) shake += Math.hypot(p.x - x, p.y - y);
-    x = p.x; y = p.y; hasPos = true;
-  }
+  const plane = (e) => toPlane(e.clientX, e.clientY, element.getBoundingClientRect());
 
-  element.addEventListener('pointermove', moveTo);
+  element.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary) return;
+    tracker.move(plane(e));
+  });
   element.addEventListener('pointerdown', (e) => {
-    moveTo(e); // on touch the hand jumps to the finger before pressing
+    if (!e.isPrimary) return;
+    tracker.jump(plane(e)); // hand jumps to the finger; the jump is not shake
     pressed = true;
     taps += 1;
     if (gestureCb) { const cb = gestureCb; gestureCb = null; cb(); }
@@ -33,8 +45,9 @@ export function createInput(element) {
 
   return {
     read() {
-      const out = { x, y, pressed, shake, taps };
-      pressed = false; shake = 0; taps = 0;
+      const t = tracker.take();
+      const out = { x: t.x, y: t.y, pressed, shake: t.shake, taps };
+      pressed = false; taps = 0;
       return out;
     },
     onFirstGesture(cb) { gestureCb = cb; },
