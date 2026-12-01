@@ -23,4 +23,11 @@ export const CONFIG = Object.freeze({
   escapeBonusSlow: 50,
   streakBonusEvery: 5,
   streakBonus: 100,
+  approachSeconds: 0.4,
+  shakeSeconds: 0.5,
+  leaveSeconds: 0.4,
+  stepUpDelayOnTime: 0.6,
+  stepUpDelayBehind: 0.25,
+  queueBase: 3,
+  queueExtraMax: 6,
 });
