@@ -8,7 +8,7 @@ const GUEST_Z = -1.8;
 const QUEUE_X = -0.5;
 const QUEUE_Z0 = -1.85; // first queued guest stands ~1 m behind the current one
 const QUEUE_SPACING = 0.95;
-const SKINS = [0xf2c7a5, 0xe0a982, 0xc68863, 0x8d5a3b, 0xf6d5b8];
+export const SKINS = [0xf2c7a5, 0xe0a982, 0xc68863, 0x8d5a3b, 0xf6d5b8];
 const GOWNS = [0x7a1f3d, 0x1f4e79, 0x2e6b4f, 0x6b3fa0, 0xa8323e, 0x0f5f6b];
 const HAIRS = [0x2b1d14, 0x6b4a2b, 0xc9a45c, 0x8a8a8a, 0x1a1a1a];
 
@@ -33,6 +33,9 @@ function add(g, geometry, color, x, y, z) {
   return m;
 }
 
+// Skin tone of a guest's face, hands and (for gowns) cuffs.
+export const skinColor = (guest) => SKINS[(guest.seed >>> 0) % SKINS.length];
+
 // Sleeve and cuff colours per outfit; the guest hand in hands.js reads these.
 export function outfitColors(guest) {
   const gown = GOWNS[(guest.seed >>> 0) % GOWNS.length];
@@ -40,7 +43,7 @@ export function outfitColors(guest) {
     case 'tailcoat': return { sleeve: 0x151515, cuff: 0xffffff };
     case 'dark_suit': return { sleeve: 0x2d3340, cuff: 0xf2f2f2 };
     case 'uniform': return { sleeve: 0x1d2b45, cuff: 0xd9b84a };
-    case 'gown': return { sleeve: gown, cuff: SKINS[0] };
+    case 'gown': return { sleeve: gown, cuff: skinColor(guest) };
     default: return { sleeve: 0xb3202f, cuff: 0xffffff }; // national_costume
   }
 }

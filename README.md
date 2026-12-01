@@ -1,13 +1,13 @@
 # Linnan juhlat: The Handshake Line
 
-You are the President, greeting guests at the Independence Day Reception on 6 December. Catch each guest's hand as they reach the line, grip it just right, and keep the queue from growing out the door. Every handshake that lands perfectly keeps the evening on schedule. Every fumble makes someone's day a little worse.
+You are the President, greeting guests at the Independence Day Reception on 6 December. Catch each guest's hand as they reach the line, grip it just right, and keep the queue from growing out the door. Every handshake that lands perfectly keeps the evening on schedule. Every fumble gets a gentle word from the commentators.
 
 ## How to play
 
 - **Mouse:** move your hand to a guest's hand, then click to grip.
 - **Touch:** tap the guest's hand.
-- **Yappers:** talkative guests start a speech bubble and babble at you. Hold them on with a wiggle or fast taps until the "Polite exit" bar fills, then send them on their way.
-- **Scoring:** perfect and good catches score points. Fingertips, wrist, and air are fumbles.
+- **Yappers:** talkative guests start a speech bubble and babble at you. Once caught they hold on: wiggle or tap fast to fill the "Polite exit" bar.
+- **Scoring:** Perfect 300, good 150; fingertips/wrist only 25 and break your streak; air scores nothing.
 - **Round:** the in-game clock runs from 18:30 to 20:30, compressed into 2.5 minutes, with a short break at 19:30. Fall behind schedule and the queue grows.
 - Your best score is saved in the browser.
 

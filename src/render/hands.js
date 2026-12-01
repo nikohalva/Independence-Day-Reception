@@ -2,10 +2,10 @@
 // Hands are children of the camera, so they use camera-space math that matches toPlane's square exactly.
 // Task 9 contract per frame: game.update first, then hands.onGrip/onEscape for that frame's events, then hands.update(dt, state, input).
 import * as THREE from 'three';
-import { outfitColors } from './people.js';
+import { outfitColors, skinColor } from './people.js';
 
 export const PLANE_DISTANCE = 0.6;
-const SKIN = 0xe8b894;
+const GUEST_SKIN_DEFAULT = 0xe8b894; // replaced per guest in ensureGuestHand
 const PLAYER_SKIN = 0xf8d2b0; // slightly lighter and warmer than guests
 const TAILCOAT = 0x1c1c26;
 const PLAYER_SCALE = 1.2;
@@ -44,10 +44,10 @@ function buildHand({ skin, sleeve, cuff, sleeveLength, mirror, depth, lift = 0, 
     parent.add(m);
     return m;
   };
-  const palm = part(0.17, 0.24, 0.07, skin, 0, 0, 0);
-  const thumb = part(0.07, 0.15, 0.06, skin, mirror * 0.115, -0.03, 0.01);
+  const palm = part(0.17, 0.24, 0.07, skin, 0, 0, 0, body, 'palm');
+  const thumb = part(0.07, 0.15, 0.06, skin, mirror * 0.115, -0.03, 0.01, body, 'thumb');
   thumb.rotation.z = -mirror * 0.45;
-  part(0.1, 0.05, 0.065, skin, 0, -0.14, 0); // wrist
+  part(0.1, 0.05, 0.065, skin, 0, -0.14, 0, body, 'wrist');
   part(0.22, 0.06, 0.09, cuff, 0, -0.19, 0, body, 'cuff');
   if (sleeveLength > 0) part(0.25, sleeveLength, 0.1, sleeve, 0, -0.22 - sleeveLength / 2, 0, body, 'sleeve');
   arm.add(body);
@@ -58,7 +58,7 @@ export function createHands(scene, camera) {
   const player = buildHand({ skin: PLAYER_SKIN, sleeve: TAILCOAT, cuff: 0xffffff, sleeveLength: 4, mirror: -1, depth: 0.0, lift: 0.35 });
   // One guest hand for the whole game: its sleeve and cuff are recoloured per guest (it has no sleeve of its
   // own; people.js draws the arm from the guest's shoulder to the cuff).
-  const guestHand = buildHand({ skin: SKIN, sleeve: 0, cuff: 0xffffff, sleeveLength: 0, mirror: 1, depth: -0.02, onTop: true });
+  const guestHand = buildHand({ skin: GUEST_SKIN_DEFAULT, sleeve: 0, cuff: 0xffffff, sleeveLength: 0, mirror: 1, depth: -0.02, onTop: true });
   guestHand.root.visible = false;
   let guestKey = null;
   camera.add(player.root);
@@ -78,6 +78,8 @@ export function createHands(scene, camera) {
     const key = guest.id + ':' + guest.outfit;
     if (key === guestKey) return;
     const c = outfitColors(guest);
+    const skin = skinColor(guest);
+    for (const k of ['palm', 'thumb', 'wrist']) guestHand.mats[k].color.setHex(skin);
     guestHand.mats.cuff.color.setHex(c.cuff);
     guestKey = key;
   }

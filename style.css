@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #050d1a; font-family: var(--font); color: var(--white); }
-#game { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
+#game { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; cursor: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
 [hidden] { display: none !important; }
 

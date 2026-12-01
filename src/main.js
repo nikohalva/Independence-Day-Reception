@@ -9,6 +9,7 @@ import { createSound } from './audio/sound.js';
 import { createScene } from './render/scene.js';
 import { createPeople } from './render/people.js';
 import { createHands } from './render/hands.js';
+import { gripRadii } from './gripRadii.js';
 
 function storage() {
   try { return window.localStorage; } catch { return undefined; }
@@ -36,10 +37,21 @@ function newSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
 }
 
+// Catch-zone radii for this round: enlarged on touch screens so the zone is finger-sized in pixels.
+function roundConfig() {
+  const halfPx = 0.45 * Math.min(canvas.clientWidth, canvas.clientHeight);
+  let coarse = false;
+  try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch { /* keep fine-pointer radii */ }
+  return { ...CONFIG, ...gripRadii(CONFIG, halfPx, coarse) };
+}
+
+// Resume a suspended/interrupted audio context after a lock or app switch (iOS).
+canvas.addEventListener('pointerdown', () => { sound.unlock().catch(() => {}); });
+
 function onStart() {
   // Fire-and-forget so the audio unlock stays inside the user-gesture call stack (iOS).
   sound.unlock().then(() => sound.startAmbience()).catch(() => {});
-  game = createGame({ seed: newSeed() });
+  game = createGame({ seed: newSeed(), cfg: roundConfig() });
   game.start();
   playing = true;
   perfects = 0;
@@ -88,10 +100,16 @@ function handleEvent(e) {
       break;
     case 'breakStart':
       hud.showBreak(pick(CAPTIONS.break));
+      sound.stopBabble();
       break;
-    case 'breakEnd':
+    case 'breakEnd': {
       hud.hideOverlays();
+      const s = game.state();
+      if (s.guest && s.guest.type === 'yapper' && (s.guestPhase === 'offering' || s.guestPhase === 'holding')) {
+        sound.babble(s.guest.pitch, 30);
+      }
       break;
+    }
     case 'end': {
       playing = false;
       sound.stopBabble();

@@ -136,6 +136,7 @@ export function createSound(AudioCtx = globalThis.AudioContext ?? globalThis.web
       arpGain.connect(out);
       let i = 0;
       const timer = setInterval(() => safe(() => {
+        if (ctx.state !== 'running') return; // don't pile up tones while suspended
         tone('triangle', ARP[i++ % ARP.length], ctx.currentTime, 1.4, 0.03, arpGain);
       }), 900);
       amb = { out, nodes, timer };
@@ -181,7 +182,7 @@ export function createSound(AudioCtx = globalThis.AudioContext ?? globalThis.web
         const d = noise.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       }
-      if (ctx.state === 'suspended') await ctx.resume();
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') await ctx.resume();
     } catch {
       failed = true; ctx = null; master = null;
     }
