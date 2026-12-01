@@ -24,41 +24,93 @@ export function planeToWorld(p, camera) {
   return camera.localToWorld(new THREE.Vector3(p.x * half, p.y * half, -PLANE_DISTANCE));
 }
 
-const lambert = (color, emissive = 0x000000) => new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
+const GOLD = 0xd9b84a;
+const geoCache = new Map();
+const geo = (key, make) => {
+  if (!geoCache.has(key)) geoCache.set(key, make());
+  return geoCache.get(key);
+};
+const SPHERE = () => geo('s', () => new THREE.SphereGeometry(1, 20, 14));
+const CAPS = (r, len) => geo(`c${r}:${len}`, () => new THREE.CapsuleGeometry(r, len, 4, 12));
+const CYL = (rt, rb) => geo(`y${rt}:${rb}`, () => new THREE.CylinderGeometry(rt, rb, 1, 20));
 
-// Hand modelled in plane units (1 = plane half-size), centred on the palm; scaled by planeHalf at update.
-function buildHand({ skin, sleeve, cuff, sleeveLength, mirror, depth, lift = 0, onTop = false }) {
+const material = (color, lift, onTop) => {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0 });
+  if (lift) m.emissive = new THREE.Color(color).multiplyScalar(lift);
+  // onTop: always drawn over the player hand so the target never hides behind it.
+  if (onTop) { m.depthTest = false; m.depthWrite = false; }
+  return m;
+};
+
+// Index, middle, ring, little finger: x offset, base height, proximal and distal lengths (plane units).
+const FINGERS = [[-0.062, 0.088, 0.062, 0.05], [-0.02, 0.1, 0.07, 0.056], [0.022, 0.095, 0.064, 0.052], [0.06, 0.08, 0.05, 0.042]];
+
+// Rounded hand modelled in plane units (1 = plane half-size), centred on the palm; scaled by planeHalf at update.
+// mirror: which side the thumb is on (-1 = left). curl: +1 fingers fold toward the camera, -1 away.
+function buildHand({ skin, sleeve, cuff, sleeveLength, mirror, depth, lift = 0, onTop = false, curl = 1, cufflink = false }) {
   const root = new THREE.Group(); // positioned on the plane
   const arm = new THREE.Group(); // tilts toward the arm's origin
   const body = new THREE.Group(); // squash/shake animation target
   root.add(arm);
-  const mats = {};
-  const part = (w, h, d, color, x, y, z, parent = body, key = null) => {
-    const material = lambert(color, lift ? new THREE.Color(color).multiplyScalar(lift) : 0x000000);
-    if (key) mats[key] = material;
-    // onTop: always drawn over the player hand so the target never hides behind it.
-    if (onTop) material.depthTest = false;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    if (onTop) m.renderOrder = 10;
-    m.position.set(x, y, z + depth);
+  arm.add(body);
+  body.position.z = depth;
+  const mats = { skin: material(skin, lift, onTop), cuff: material(cuff, lift * 0.6, onTop) };
+  let order = 10;
+  const part = (geometry, mat, parent, pos, scale = [1, 1, 1], rot = [0, 0, 0]) => {
+    const m = new THREE.Mesh(geometry, mat);
+    m.position.set(...pos);
+    m.scale.set(...scale);
+    m.rotation.set(...rot);
+    if (onTop) m.renderOrder = order++; // convex parts drawn back to front
     parent.add(m);
     return m;
   };
-  const palm = part(0.17, 0.24, 0.07, skin, 0, 0, 0, body, 'palm');
-  const thumb = part(0.07, 0.15, 0.06, skin, mirror * 0.115, -0.03, 0.01, body, 'thumb');
-  thumb.rotation.z = -mirror * 0.45;
-  part(0.1, 0.05, 0.065, skin, 0, -0.14, 0, body, 'wrist');
-  part(0.22, 0.06, 0.09, cuff, 0, -0.19, 0, body, 'cuff');
-  if (sleeveLength > 0) part(0.25, sleeveLength, 0.1, sleeve, 0, -0.22 - sleeveLength / 2, 0, body, 'sleeve');
-  arm.add(body);
-  return { root, arm, body, palm, thumb, mats };
+  if (sleeveLength > 0) {
+    const sleeveMat = material(sleeve, Math.max(lift * 0.4, 0.06), onTop);
+    sleeveMat.roughness = 0.5;
+    part(CYL(0.118, 0.13), sleeveMat, body, [0, -0.22 - sleeveLength / 2, 0], [1, sleeveLength, 1]);
+    part(geo('rim', () => new THREE.TorusGeometry(0.112, 0.016, 8, 28)), sleeveMat, body, [0, -0.225, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  }
+  part(CYL(0.082, 0.086), mats.cuff, body, [0, -0.185, 0], [1, 0.08, 1]);
+  if (cufflink) part(SPHERE(), material(GOLD, 0.25, onTop), body, [-mirror * 0.03, -0.185, 0.083], [0.016, 0.016, 0.008]);
+  part(CYL(0.056, 0.062), mats.skin, body, [0, -0.12, 0], [1, 0.08, 1]);
+  const palm = part(SPHERE(), mats.skin, body, [0, 0, 0], [0.093, 0.118, 0.048]);
+  part(SPHERE(), mats.skin, body, [mirror * 0.045, -0.04, 0.008], [0.055, 0.065, 0.042]); // thumb pad
+  const fingers = FINGERS.map(([x, y, l1, l2], i) => {
+    const r = i === 3 ? 0.018 : 0.021;
+    const base = new THREE.Group();
+    base.position.set(x * -mirror, y, 0);
+    base.rotation.z = (x * -mirror) * -0.9; // gentle fan
+    body.add(base);
+    part(CAPS(r, l1), mats.skin, base, [0, l1 / 2, 0]);
+    const tip = new THREE.Group();
+    tip.position.y = l1;
+    base.add(tip);
+    part(CAPS(r * 0.92, l2), mats.skin, tip, [0, l2 / 2, 0]);
+    return { base, tip };
+  });
+  const thumb = new THREE.Group();
+  thumb.position.set(mirror * 0.07, -0.035, 0.012);
+  const thumbZ = -mirror * 0.75;
+  thumb.rotation.z = thumbZ;
+  body.add(thumb);
+  part(CAPS(0.026, 0.06), mats.skin, thumb, [0, 0.03, 0]);
+  const thumbTip = new THREE.Group();
+  thumbTip.position.y = 0.06;
+  thumb.add(thumbTip);
+  part(CAPS(0.023, 0.045), mats.skin, thumbTip, [0, 0.022, 0]);
+  return { root, arm, body, palm, thumb, thumbTip, thumbZ, fingers, mats, mirror, curl };
 }
 
 export function createHands(scene, camera) {
-  const player = buildHand({ skin: PLAYER_SKIN, sleeve: TAILCOAT, cuff: 0xffffff, sleeveLength: 4, mirror: -1, depth: 0.0, lift: 0.35 });
+  const player = buildHand({
+    skin: PLAYER_SKIN, sleeve: TAILCOAT, cuff: 0xffffff, sleeveLength: 4, mirror: -1, depth: 0.0, lift: 0.22, curl: -1, cufflink: true,
+  });
   // One guest hand for the whole game: its sleeve and cuff are recoloured per guest (it has no sleeve of its
   // own; people.js draws the arm from the guest's shoulder to the cuff).
-  const guestHand = buildHand({ skin: GUEST_SKIN_DEFAULT, sleeve: 0, cuff: 0xffffff, sleeveLength: 0, mirror: 1, depth: -0.02, onTop: true });
+  const guestHand = buildHand({
+    skin: GUEST_SKIN_DEFAULT, sleeve: 0, cuff: 0xffffff, sleeveLength: 0, mirror: 1, depth: -0.02, lift: 0.12, onTop: true, curl: 1,
+  });
   guestHand.root.visible = false;
   let guestKey = null;
   camera.add(player.root);
@@ -79,8 +131,10 @@ export function createHands(scene, camera) {
     if (key === guestKey) return;
     const c = outfitColors(guest);
     const skin = skinColor(guest);
-    for (const k of ['palm', 'thumb', 'wrist']) guestHand.mats[k].color.setHex(skin);
+    guestHand.mats.skin.color.setHex(skin);
+    guestHand.mats.skin.emissive.setHex(skin).multiplyScalar(0.12);
     guestHand.mats.cuff.color.setHex(c.cuff);
+    guestHand.mats.cuff.emissive.setHex(c.cuff).multiplyScalar(0.07);
     guestKey = key;
   }
 
@@ -166,9 +220,17 @@ export function createHands(scene, camera) {
     }
   }
 
+  // c in [0, 1]: 0 = open, 1 = fully closed. Curls the finger joints and folds the thumb in.
   function animateClosed(hand, c) {
-    hand.palm.scale.set(1 - 0.12 * c, 1 - 0.3 * c, 1 + 0.4 * c);
-    hand.thumb.scale.set(1, 1 - 0.4 * c, 1);
+    hand.palm.scale.set(0.093 * (1 - 0.06 * c), 0.118 * (1 - 0.12 * c), 0.048 * (1 + 0.25 * c));
+    const k = hand.curl;
+    for (const f of hand.fingers) {
+      f.base.rotation.x = k * (0.12 + 1.25 * c);
+      f.tip.rotation.x = k * (0.15 + 1.35 * c);
+    }
+    hand.thumb.rotation.z = hand.thumbZ + hand.mirror * 0.55 * c;
+    hand.thumb.rotation.x = k * 0.5 * c;
+    hand.thumbTip.rotation.z = hand.mirror * 0.5 * c;
   }
 
   return { update, onGrip, onEscape };
