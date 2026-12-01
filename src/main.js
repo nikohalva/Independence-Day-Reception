@@ -1,36 +1,128 @@
-// Temporary wiring (Task 8): renders the hall, a queue of every outfit, the player hand and a guest hand at (0, 0).
-// Replaced in Task 9; the window.__debug hook is for the fairness check and is removed then.
+// Bootstrap and game loop: wires the pure game logic to input, rendering, HUD and audio.
+import { CONFIG } from './config.js';
+import { CAPTIONS } from './content.js';
+import { createGame } from './logic/game.js';
+import { loadBest, saveBest } from './logic/best.js';
+import { createInput } from './input.js';
 import { createHud } from './ui/hud.js';
-import { createInput, toPlane } from './input.js';
+import { createSound } from './audio/sound.js';
 import { createScene } from './render/scene.js';
 import { createPeople } from './render/people.js';
-import { createHands, planeToWorld } from './render/hands.js';
+import { createHands } from './render/hands.js';
+
+function storage() {
+  try { return window.localStorage; } catch { return undefined; }
+}
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const canvas = document.getElementById('game');
 const hud = createHud(document.getElementById('hud'));
-const input = createInput(canvas);
-hud.showStart(0, () => hud.hideOverlays());
-
+const sound = createSound();
+const inputs = createInput(canvas);
 const view = createScene(canvas);
 const people = createPeople(view.scene, view.camera);
 const hands = createHands(view.scene, view.camera);
-people.setQueue(5);
 
-const state = {
-  guest: { id: 1, name: 'Test', type: 'steady', outfit: 'tailcoat', pitch: 1, seed: 1, base: { x: 0, y: 0 } },
-  guestPhase: 'offering',
-  guestHand: { x: 0, y: 0 },
-};
+hud.setMuteHandler((m) => sound.setMuted(m));
 
-window.__debug = { toPlane, planeToWorld, camera: view.camera, canvas };
+let game = createGame({ seed: 1 });
+let playing = false;
+let perfects = 0;
+let moved = false; // before any pointer activity the hand rests at a default spot
+for (const type of ['pointermove', 'pointerdown']) canvas.addEventListener(type, () => { moved = true; });
+
+function newSeed() {
+  return (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+}
+
+function onStart() {
+  // Fire-and-forget so the audio unlock stays inside the user-gesture call stack (iOS).
+  sound.unlock().then(() => sound.startAmbience()).catch(() => {});
+  game = createGame({ seed: newSeed() });
+  game.start();
+  playing = true;
+  perfects = 0;
+  sound.stopBabble();
+  hud.hideOverlays();
+}
+
+function handleEvent(e) {
+  switch (e.type) {
+    case 'guestArrive':
+      people.arrive(e.guest);
+      if (e.guest.type === 'yapper') sound.babble(e.guest.pitch, 30);
+      break;
+    case 'grip': {
+      const q = e.quality;
+      hands.onGrip(q);
+      if (q === 'perfect' || q === 'good') {
+        sound.slap();
+        hud.nameplate(e.guest.name);
+        if (e.guest.type !== 'yapper') sound.babble(e.guest.pitch, 0.6);
+      } else if (q === 'air') {
+        sound.whoosh();
+      } else {
+        sound.slap();
+      }
+      if (q === 'perfect') {
+        perfects += 1;
+        if (perfects % 5 === 0) hud.caption(pick(CAPTIONS.perfect), 'good');
+      } else {
+        hud.caption(pick(CAPTIONS[q]), q === 'good' ? 'good' : 'bad');
+      }
+      break;
+    }
+    case 'yapEscape':
+      sound.stopBabble();
+      hands.onEscape();
+      hud.caption(
+        pick(e.seconds <= CONFIG.escapeFastSeconds ? CAPTIONS.yapEscapeFast : CAPTIONS.yapEscapeSlow),
+        'good',
+      );
+      sound.jingle();
+      break;
+    case 'guestLeave':
+      people.leave(e.guest);
+      sound.stopBabble();
+      break;
+    case 'breakStart':
+      hud.showBreak(pick(CAPTIONS.break));
+      break;
+    case 'breakEnd':
+      hud.hideOverlays();
+      break;
+    case 'end': {
+      playing = false;
+      sound.stopBabble();
+      const store = storage();
+      saveBest(store, e.summary.score);
+      hud.showEnd(e.summary, loadBest(store), onStart);
+      break;
+    }
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sound.stopAmbience();
+  else if (playing) sound.startAmbience();
+});
+
+hud.showStart(loadBest(storage()), onStart);
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = (now - last) / 1000;
   last = now;
-  const p = input.read();
+  const read = inputs.read();
+  const input = moved ? read : { ...read, x: 0, y: -0.6 };
+  const events = game.update(dt, input);
+  for (const e of events) handleEvent(e);
+  const state = game.state();
+  people.setQueue(state.queueLength);
   people.update(dt, state);
-  hands.update(dt, state, p);
+  hands.update(dt, state, input);
+  hud.update(state);
   view.render();
   requestAnimationFrame(frame);
 }
