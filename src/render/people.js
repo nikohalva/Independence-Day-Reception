@@ -345,18 +345,15 @@ export function buildFigure(outfit, seed = 0, gender) {
 
   const g = new THREE.Group();
   const body = new THREE.Mesh(P.build(), bodyMaterial);
-  body.castShadow = true;
   body.userData.own = true;
   g.add(body);
   const armMesh = new THREE.Mesh(A.build(), bodyMaterial);
-  armMesh.castShadow = true;
   armMesh.userData.own = true;
   g.add(armMesh);
   if (extras.skirt) {
     const { profile, palette, scaleZ } = extras.skirt;
     const skirt = new THREE.Mesh(lathe(profile, 32), stripeMaterial(palette));
     skirt.scale.set(1, 1, scaleZ);
-    skirt.castShadow = true;
     skirt.userData.own = true;
     g.add(skirt);
   }
@@ -367,11 +364,30 @@ export function buildFigure(outfit, seed = 0, gender) {
   return g;
 }
 
+// Only the current guest and the nearest queue slots cast shadows (cheap shadow pass).
+const SHADOW_QUEUE_SLOTS = 3;
+function setShadow(group, on) {
+  if (group.userData.shadow === on) return;
+  group.userData.shadow = on;
+  group.traverse((o) => { if (o.isMesh && o.userData.own) o.castShadow = on; });
+}
+
 function disposeFigure(group) {
   group.traverse((o) => { if (o.isMesh && o.userData.own) o.geometry.dispose(); });
 }
 
 // ---------- speech bubble ----------
+
+// Rounded-rectangle path without ctx.roundRect (missing on iOS < 16 / Chrome < 99).
+function roundedRect(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 
 let bubbleFrames = null; // three shared textures ("." "..", "...") cycled on one shared material
 let bubbleMaterial = null;
@@ -383,13 +399,13 @@ function makeBubbleSprite() {
       ctx.shadowOffsetY = 3;
       ctx.fillStyle = '#fffdf7';
       ctx.beginPath();
-      ctx.roundRect(12, 10, 136, 66, 30);
+      roundedRect(ctx, 12, 10, 136, 66, 30);
       ctx.moveTo(48, 70); ctx.quadraticCurveTo(40, 92, 26, 102); ctx.quadraticCurveTo(58, 96, 72, 72);
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = '#d8bd7c';
       ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect(12, 10, 136, 66, 30); ctx.stroke();
+      ctx.beginPath(); roundedRect(ctx, 12, 10, 136, 66, 30); ctx.stroke();
       ctx.fillStyle = '#3a3028';
       for (let i = 0; i < dots; i++) { ctx.beginPath(); ctx.arc(52 + i * 28, 44, 8, 0, Math.PI * 2); ctx.fill(); }
     }));
@@ -459,6 +475,7 @@ export function createPeople(scene, camera) {
     if (current && current.id === guest.id) return;
     if (current) { removeFigure(current.group); current = null; }
     const group = buildFigure(guest);
+    setShadow(group, true);
     const bubble = guest.type === 'yapper' ? makeBubbleSprite() : null;
     if (bubble) { bubble.visible = false; bubble.position.set(0.24, group.userData.bubbleY, 0.1); group.add(bubble); }
     scene.add(group);
@@ -521,6 +538,7 @@ export function createPeople(scene, camera) {
     }
     // Idle sway: queue figures shift weight gently.
     queue.forEach((q, i) => {
+      setShadow(q.group, i < SHADOW_QUEUE_SLOTS);
       approach(q, slotX(i), slotZ(i), dt, 2.5);
       q.group.rotation.z = Math.sin(time * 1.3 + i * 1.7) * 0.012;
     });

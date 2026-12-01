@@ -326,7 +326,7 @@ function addWindowFrames(matte, satin) {
   }
 }
 
-function buildChandeliers(root, satin, matte) {
+function buildChandeliers(root, satin, matte, lightCount = CHANDELIER_Z.length) {
   const crystals = new PartBuilder();
   const flames = new PartBuilder();
   const halo = new THREE.SpriteMaterial({
@@ -367,9 +367,12 @@ function buildChandeliers(root, satin, matte) {
       }
     }
     crystals.add(drop, 0xffffff, [0, y0 - 0.45, cz], [0, 0, 0], [0.05, 0.1, 0.05]);
-    const light = new THREE.PointLight(0xffd9a0, 7, 14, 2);
-    light.position.set(0, y0 - 0.2, cz);
-    root.add(light);
+    // CHANDELIER_Z is ordered nearest first, so low-end devices keep the light that matters most.
+    if (CHANDELIER_Z.indexOf(cz) < lightCount) {
+      const light = new THREE.PointLight(0xffd9a0, 7, 14, 2);
+      light.position.set(0, y0 - 0.2, cz);
+      root.add(light);
+    }
     const sprite = new THREE.Sprite(halo);
     sprite.position.set(0, y0 + 0.05, cz);
     sprite.scale.set(2.6, 2.6, 1);
@@ -502,7 +505,11 @@ export function createScene(canvas) {
   scene.background = new THREE.Color(haze);
   scene.fog = new THREE.Fog(haze, 9, 36);
 
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x6e4a2c, 1.25));
+  let coarse = false;
+  try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch { /* fine pointer */ }
+
+  // Touch devices: a single chandelier light; a slightly warmer, brighter fill keeps the look.
+  scene.add(new THREE.HemisphereLight(coarse ? 0xffe8c8 : 0xfff0d8, 0x6e4a2c, coarse ? 1.45 : 1.25));
   const key = new THREE.DirectionalLight(0xffe0b0, 2.3);
   key.position.set(2.6, 6, 2.2);
   key.target.position.set(0, 0, -3);
@@ -518,7 +525,7 @@ export function createScene(canvas) {
   buildShell(scene, renderer, matte, satin);
   buildWindows(scene);
   addWindowFrames(matte, satin);
-  buildChandeliers(scene, satin, matte);
+  buildChandeliers(scene, satin, matte, coarse ? 1 : CHANDELIER_Z.length);
   buildDecor(scene, matte, satin);
   scene.add(new THREE.Mesh(matte.build(), std({ vertexColors: true, roughness: 0.8 })));
   scene.add(new THREE.Mesh(satin.build(), std({ vertexColors: true, roughness: 0.4, metalness: 0.25 })));
@@ -527,9 +534,6 @@ export function createScene(canvas) {
   camera.position.set(0, EYE_HEIGHT, 0);
   camera.rotation.x = CAMERA_PITCH;
   scene.add(camera); // in the scene so camera-parented hands render
-
-  let coarse = false;
-  try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch { /* fine pointer */ }
 
   function resize() {
     const w = Math.max(1, canvas.clientWidth);
