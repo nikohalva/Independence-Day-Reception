@@ -48,7 +48,13 @@ function roundConfig() {
 // Resume a suspended/interrupted audio context after a lock or app switch (iOS).
 canvas.addEventListener('pointerdown', () => { sound.unlock().catch(() => {}); });
 
+// Analytics: push events to the Google Tag Manager dataLayer (no-op if GTM is blocked).
+function track(event, params = {}) {
+  try { (window.dataLayer = window.dataLayer || []).push({ event, ...params }); } catch { /* ignore */ }
+}
+
 function onStart() {
+  track('round_start');
   // Fire-and-forget so the audio unlock stays inside the user-gesture call stack (iOS).
   sound.unlock().then(() => sound.startAmbience()).catch(() => {});
   game = createGame({ seed: newSeed(), cfg: roundConfig() });
@@ -114,6 +120,13 @@ function handleEvent(e) {
       playing = false;
       sound.stopBabble();
       const store = storage();
+      track('round_end', {
+        score: e.summary.score,
+        guests_greeted: e.summary.greeted,
+        best_streak: e.summary.bestStreak,
+        rank: e.summary.rank,
+        new_best: e.summary.score > loadBest(store),
+      });
       saveBest(store, e.summary.score);
       hud.showEnd(e.summary, loadBest(store), onStart);
       break;
