@@ -1,11 +1,12 @@
 // Guests: low-poly figures built from primitives, a receding queue, slide-on/off, yapper speech bubble.
 import * as THREE from 'three';
+import { planeToWorld } from './hands.js';
 
 export const OUTFITS = ['tailcoat', 'dark_suit', 'uniform', 'gown', 'national_costume'];
 const MAX_QUEUE_SHOWN = 8;
-const GUEST_Z = -1.1;
-const QUEUE_X = -1.1;
-const QUEUE_Z0 = -1.9;
+const GUEST_Z = -1.8;
+const QUEUE_X = -0.5;
+const QUEUE_Z0 = -1.85; // first queued guest stands ~1 m behind the current one
 const QUEUE_SPACING = 0.95;
 const SKINS = [0xf2c7a5, 0xe0a982, 0xc68863, 0x8d5a3b, 0xf6d5b8];
 const GOWNS = [0x7a1f3d, 0x1f4e79, 0x2e6b4f, 0x6b3fa0, 0xa8323e, 0x0f5f6b];
@@ -57,8 +58,11 @@ export function buildFigure(outfit, seed = 0) {
   const g = new THREE.Group();
   const s = seed >>> 0;
   const arms = (color) => {
-    add(g, box(0.09, 0.55, 0.09), color, -0.26, 1.15, 0.02);
-    add(g, box(0.09, 0.55, 0.09), color, 0.26, 1.15, 0.02);
+    // arms[0] is the guest's right arm (viewer's left); it is hidden while the live offering arm is drawn.
+    g.userData.arms = [
+      add(g, box(0.09, 0.55, 0.09), color, -0.26, 1.15, 0.02),
+      add(g, box(0.09, 0.55, 0.09), color, 0.26, 1.15, 0.02),
+    ];
   };
   switch (outfit) {
     case 'tailcoat':
@@ -102,31 +106,68 @@ export function buildFigure(outfit, seed = 0) {
   return g;
 }
 
+let bubbleMaterial = null; // one shared texture + material for every yapper's speech bubble
 function makeBubbleSprite() {
-  const c = document.createElement('canvas');
-  c.width = 128; c.height = 80;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(64, 34, 56, 28, 0, 0, Math.PI * 2);
-  ctx.moveTo(40, 54); ctx.lineTo(34, 76); ctx.lineTo(62, 58);
-  ctx.fill();
-  ctx.fillStyle = '#222';
-  ctx.font = 'bold 34px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('...', 64, 46);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  if (!bubbleMaterial) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 80;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(64, 34, 56, 28, 0, 0, Math.PI * 2);
+    ctx.moveTo(40, 54); ctx.lineTo(34, 76); ctx.lineTo(62, 58);
+    ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('...', 64, 46);
+    bubbleMaterial = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false });
+  }
+  const sprite = new THREE.Sprite(bubbleMaterial);
   sprite.scale.set(0.5, 0.31, 1);
   sprite.position.set(0.2, 2.05, 0.1);
   sprite.renderOrder = 5;
   return sprite;
 }
 
-export function createPeople(scene) {
+// camera is optional: with it, the current guest gets a visible arm from shoulder to the floating hand.
+export function createPeople(scene, camera) {
   let current = null; // { id, group, bubble, x, z, leaving, side }
   const queue = []; // [{ group, x, z }]
   let nextOutfit = 1;
   let leaveSide = 1;
+  let armMesh = null;
+  const armUnit = new THREE.Vector3(0, 1, 0);
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+
+  function updateArm(state) {
+    const show = camera && current && !current.leaving && state && state.guestHand && state.guestPhase !== 'leaving';
+    if (!show) {
+      if (armMesh) armMesh.visible = false;
+      if (current && current.group.userData.arms) current.group.userData.arms[0].visible = true;
+      return;
+    }
+    if (!armMesh || armMesh.userData.id !== current.id) {
+      if (armMesh) scene.remove(armMesh);
+      const color = outfitColors(state.guest).sleeve;
+      armMesh = new THREE.Mesh(box(0.09, 1, 0.09), mat(color));
+      armMesh.userData.id = current.id;
+      scene.add(armMesh);
+    }
+    const arms = current.group.userData.arms;
+    if (arms) arms[0].visible = false;
+    current.group.updateMatrixWorld(true);
+    const from = current.group.localToWorld(tmpA.set(-0.26, 1.4, 0.04));
+    const h = state.guestHand;
+    const to = planeToWorld({ x: h.x, y: h.y - 0.25 }, camera); // just below the palm, at the cuff
+    tmpB.subVectors(to, from);
+    const len = tmpB.length();
+    armMesh.visible = true;
+    armMesh.position.copy(from).addScaledVector(tmpB, 0.5);
+    armMesh.scale.set(1, len, 1);
+    armMesh.quaternion.setFromUnitVectors(armUnit, tmpB.normalize());
+  }
 
   const approach = (obj, tx, tz, dt, k = 3) => {
     const f = 1 - Math.exp(-k * dt);
@@ -142,7 +183,7 @@ export function createPeople(scene) {
     const bubble = guest.type === 'yapper' ? makeBubbleSprite() : null;
     if (bubble) { bubble.visible = false; group.add(bubble); }
     scene.add(group);
-    current = { id: guest.id, group, bubble, x: QUEUE_X, z: QUEUE_Z0, leaving: false, side: 1 };
+    current = { id: guest.id, group, bubble, x: QUEUE_X, z: QUEUE_Z0 - QUEUE_SPACING, leaving: false, side: 1 };
     group.position.set(current.x, 0, current.z);
     group.rotation.y = 0.35;
   }
@@ -186,6 +227,7 @@ export function createPeople(scene) {
         current.group.rotation.y *= Math.exp(-3 * dt);
       }
     }
+    updateArm(state);
     if (current && current.bubble) {
       const p = state && state.guestPhase;
       current.bubble.visible = p === 'offering' || p === 'holding';

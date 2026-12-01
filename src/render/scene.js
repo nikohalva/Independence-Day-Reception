@@ -5,7 +5,7 @@ const HALL_HALF_WIDTH = 4;
 const HALL_NEAR = 3;
 const HALL_FAR = -30;
 const EYE_HEIGHT = 1.7;
-const CAMERA_PITCH = -0.3; // slight downward look so the guest's chest sits mid-screen
+const CAMERA_PITCH = -0.2; // slight downward look so the guest's upper body sits mid-screen
 
 const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
 

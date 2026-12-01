@@ -12,7 +12,7 @@ const input = createInput(canvas);
 hud.showStart(0, () => hud.hideOverlays());
 
 const view = createScene(canvas);
-const people = createPeople(view.scene);
+const people = createPeople(view.scene, view.camera);
 const hands = createHands(view.scene, view.camera);
 people.setQueue(5);
 
