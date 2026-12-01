@@ -87,7 +87,7 @@ function lathe(profile, seg = 24, phiStart = 0, phiLength = Math.PI * 2) {
 function buildHead(P, { y, r, skin, hair, style, gender, beard, rng }) {
   const sy = r * 1.08;
   P.sphere(skin, [0, y, 0], [r, sy, r * 0.98]);
-  P.sphere(skin, [0, y - r * 0.45, r * 0.12], [r * 0.78, r * 0.6, r * 0.8]); // jaw/cheeks
+  P.sphere(skin, [0, y - r * 0.42, r * 0.03], [r * 0.8, r * 0.62, r * 0.82]); // jaw/cheeks
   for (const s of [-1, 1]) P.sphere(skin, [s * r * 0.97, y - r * 0.05, -r * 0.05], [r * 0.2, r * 0.3, r * 0.13]);
   const surf = (x, dy) => r * 0.98 * Math.sqrt(Math.max(0, 1 - (x / r) ** 2 - (dy / sy) ** 2));
   const eyeY = y + r * 0.05;
@@ -115,33 +115,33 @@ function buildHead(P, { y, r, skin, hair, style, gender, beard, rng }) {
     P.add(SPHERE_PART(Math.PI / 2 + open / 2, Math.PI * 2 - open, thetaStart, thetaLen), hair,
       [0, y + yOff, -r * 0.03], [0, 0, 0], [r * scale, sy * scale, r * scale]);
   switch (style) {
-    case 'crop': cap(Math.PI * 0.5, -0.38); break;
+    case 'crop': cap(1.5, -0.42); break;
     case 'side':
-      cap(Math.PI * 0.52, -0.32);
+      cap(1.52, -0.42);
       P.sphere(hair, [-r * 0.3, y + sy * 0.8, r * 0.28], [r * 0.62, r * 0.3, r * 0.55], [0.3, 0, 0.25]);
       break;
-    case 'receding': cap(Math.PI * 0.44, -0.75, 1.05); frontOpen(2.6, Math.PI * 0.32, Math.PI * 0.2, 1.06); break;
+    case 'receding': cap(1.4, -0.78, 1.05); frontOpen(2.6, Math.PI * 0.32, Math.PI * 0.2, 1.06); break;
     case 'bob':
-      cap(Math.PI * 0.55, -0.22, 1.09);
+      cap(1.56, -0.5, 1.09);
       frontOpen(2.0, Math.PI * 0.3, Math.PI * 0.42, 1.16, -0.005);
       P.sphere(hair, [r * 0.25, y + sy * 0.72, r * 0.42], [r * 0.6, r * 0.28, r * 0.45], [0.5, 0, -0.35]); // fringe sweep
       break;
     case 'highbun':
-      cap(Math.PI * 0.55, -0.25, 1.08);
+      cap(1.55, -0.5, 1.08);
       P.sphere(hair, [0, y + sy * 1.05, -r * 0.35], r * 0.46);
       P.add(TORUS(0.25), mix(hair, 0x000000, 0.3), [0, y + sy * 0.82, -r * 0.28], [Math.PI / 2 - 0.5, 0, 0], r * 0.36);
       break;
     case 'lowbun':
-      cap(Math.PI * 0.58, -0.2, 1.08);
+      cap(1.6, -0.5, 1.08);
       P.sphere(hair, [0, y - r * 0.3, -r * 1.02], [r * 0.48, r * 0.42, r * 0.4]);
       break;
     case 'long':
-      cap(Math.PI * 0.56, -0.2, 1.09);
+      cap(1.58, -0.5, 1.09);
       frontOpen(2.1, Math.PI * 0.3, Math.PI * 0.55, 1.16);
       P.sphere(hair, [0, y - r * 1.3, -r * 0.62], [r * 1.05, r * 1.5, r * 0.45]);
       break;
     default: { // braid crown
-      cap(Math.PI * 0.55, -0.25, 1.08);
+      cap(1.55, -0.5, 1.08);
       const n = 16;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
@@ -165,11 +165,11 @@ function buildHead(P, { y, r, skin, hair, style, gender, beard, rng }) {
 
 // ---------- bodies ----------
 
-function addArm(P, side, { shoulder, hand, r, sleeve, cuff, skin, puff = false }) {
-  // side: +1 = guest's left (viewer's right). Shoulder cap, sleeve, cuff, hand.
+function addArm(P, side, { shoulder, hand, r, sleeve, cuff, skin, puff = false }, capBuilder = P) {
+  // side: +1 = guest's left (viewer's right). Shoulder cap (on capBuilder: stays on the body), sleeve, cuff, hand.
   const [sx, sy] = shoulder;
   const end = [side * hand[0], hand[1], hand[2]];
-  P.sphere(sleeve, [side * sx, sy, 0], puff ? [r * 1.55, r * 1.45, r * 1.45] : [r * 1.12, r * 1.08, r * 1.15]);
+  capBuilder.sphere(sleeve, [side * sx, sy, 0], puff ? [r * 1.55, r * 1.45, r * 1.45] : [r * 1.12, r * 1.08, r * 1.15]);
   P.capsule(sleeve, r, [side * sx, sy, 0], [end[0], end[1] + 0.06, end[2]]);
   P.tube(cuff, r * 1.05, [end[0], end[1] + 0.02, end[2]], [end[0], end[1] + 0.065, end[2]]);
   P.sphere(skin, [end[0], end[1] - 0.035, end[2] + 0.005], [r * 0.85, r * 1.15, r * 0.6]);
@@ -211,7 +211,7 @@ function buildMale(P, arm, outfit, s, rng, skin) {
 
   if (outfit === 'tailcoat') {
     // White waistcoat point and shirt front, black lapels, WHITE bow tie, two tails behind.
-    P.sphere(WHITE, [0, 1.04, zf(1.05) - 0.02], [0.13, 0.08, 0.05]);
+    P.sphere(WHITE, [0, 1.06, zf(1.06) - 0.025], [0.075, 0.05, 0.03], [0, 0, Math.PI / 4]);
     P.sphere(WHITE, [0, 1.3, zf(1.3) - 0.03], [0.085, 0.2, 0.05]);
     for (const sd of [-1, 1]) {
       P.add(BOX(), BLACK, [sd * 0.075, 1.27, zf(1.27) + 0.004], [0.12, 0, -sd * 0.3], [0.05, 0.36, 0.02]);
@@ -240,7 +240,7 @@ function buildMale(P, arm, outfit, s, rng, skin) {
 
   const armSpec = { shoulder: [0.2, 1.4], hand: [0.26, 0.84, 0.03], r: 0.052, sleeve: jacket, cuff, skin };
   addArm(P, 1, armSpec);
-  addArm(arm, -1, armSpec);
+  addArm(arm, -1, armSpec, P);
   return { headY: 1.69, headR: 0.112 };
 }
 
@@ -255,7 +255,7 @@ function buildFemale(P, arm, outfit, s, rng, skin, extras) {
     P.add(lathe([[0.42, 0.0], [0.41, 0.04], [0.37, 0.22], [0.29, 0.5], [0.2, 0.78], [0.14, 0.96], [0.128, 1.0]], 32),
       gown, [0, 0, 0], [0, 0, 0], [1, 1, 0.82]);
     P.add(lathe(bodice, 28), gown, [0, 0, 0], [0, 0, 0], [1, 1, DZ]);
-    P.sphere(skin, [0, 1.36, zf(1.36) - 0.012], [0.075, 0.05, 0.02]); // neckline
+    P.sphere(skin, [0, 1.385, zf(1.385) - 0.01], [0.1, 0.035, 0.02]); // neckline
     P.add(TORUS(0.06, Math.PI * 2, 6, 28), BRASS, [0, 0.99, 0], [Math.PI / 2, 0, 0], [0.132, 0.132 * 0.8, 0.132]); // belt
     if (s % 3 === 0) P.add(TORUS(0.08, Math.PI, 5, 16), mix(BRASS, WHITE, 0.4), [0, 1.42, 0.02], [Math.PI / 2 + 0.4, 0, Math.PI], [0.07, 0.07, 0.07]); // necklace
   } else if (outfit === 'national_costume') {
@@ -290,8 +290,8 @@ function buildFemale(P, arm, outfit, s, rng, skin, extras) {
   P.tube(skin, 0.04, [0, 1.38, 0], [0, 1.5, 0]);
   const armSpec = { shoulder: [0.16, 1.34], hand: [0.22, 0.8, 0.03], r: 0.043, sleeve, cuff, skin, puff };
   addArm(P, 1, armSpec);
-  addArm(arm, -1, armSpec);
-  return { headY: 1.585, headR: 0.106, top };
+  addArm(arm, -1, armSpec, P);
+  return { headY: 1.565, headR: 0.106, top };
 }
 
 const stripeMaterials = new Map();
